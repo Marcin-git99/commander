@@ -1,0 +1,78 @@
+---
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dowódca - Gra Strategiczna</title>
+  </head>
+  <body>
+    <div class="start-screen" id="startScreen">
+      <h1>Dowódca</h1>
+      <p>Wybierz stronę konfliktu</p>
+      <button id="player1Button">🔵 Gracz Niebieski</button>
+      <button id="player2Button">🔴 Gracz Czerwony</button>
+    </div>
+
+    <div class="game-container hidden" id="gameContainer">
+      <div class="board" id="gameBoard"></div>
+
+      <div class="sidebar">
+        <div class="controls">
+          <h3 id="turnIndicator">Tura gracza 1 - Faza ruchu</h3>
+          <div class="status-panel">
+            <p id="diceResult">Wyrzuć kostkę, aby rozpocząć turę</p>
+            <p id="attackResult"></p>
+          </div>
+          <button id="rollDice">🎲 Rzuć kostką</button>
+          <button id="endPhase">➡️ Zakończ fazę</button>
+          <button id="resetGame">🔄 Nowa gra</button>
+          <div id="gameLog">
+            <div class="log-entry">Rozpoczęto nową grę.</div>
+          </div>
+        </div>
+
+        <div class="rules-panel">
+          <div class="rules-toggle" id="rulesToggle">Pokaż zasady gry ▼</div>
+          <div class="rules-content" id="rulesContent">
+            <h3>Zasady ruchu jednostek</h3>
+            <p><strong>Piechota:</strong> Ruch o 1 pole (1 punkt)</p>
+            <p><strong>Pancerna:</strong> Ruch o 2 pola (1 punkt)</p>
+            <p><strong>Zmechanizowana:</strong> Ruch o 2 pola (1 punkt)</p>
+            <p>
+              <strong>Artyleria:</strong> Ruch o 1 pole (1 punkt), atakuje na
+              odległość 2 pól
+            </p>
+            <p><strong>Łączność:</strong> Ruch o 1 pole (1 punkt)</p>
+
+            <h3>Zasady ataku</h3>
+            <p>Atak jest udany, gdy wyrzucisz 4 lub więcej oczek.</p>
+            <p>Jednostka w dezorganizacji nie może atakować.</p>
+            <p>
+              Jeśli jednostka w dezorganizacji zostanie trafiona, zostaje
+              zniszczona.
+            </p>
+
+            <h3>Szczególne zasady - Łączność</h3>
+            <p>
+              <strong>Łączność w dezorganizacji:</strong> Gracz traci kolejkę na
+              ruch i atak.
+            </p>
+            <p>
+              <strong>Zniszczenie łączności:</strong> Jednostki pancerne,
+              zmechanizowane i artylerii wchodzą w dezorganizację do końca gry
+              + utrata kolejki.
+            </p>
+            <p>Piechoty wcześniej zdezorganizowane pozostają w tym stanie do końca gry.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
+
+<script src="../scripts/game.ts"></script>

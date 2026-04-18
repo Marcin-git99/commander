@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dowódca - Gra Strategiczna</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #27ae60;
+            --danger: #c0392b;
+            --warning: #f39c12;
+            --light: #ecf0f1;
+            --dark: #2c3e50;
+            --player1: #2980b9;
+            --player2: #c0392b;
+            --font-main: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: var(--font-main);
+            background-color: #bdc3c7;
+            background-image: radial-gradient(#aab7b8 1px, transparent 1px);
+            background-size: 20px 20px;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            color: var(--dark);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .game-container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 20px;
+            padding: 30px;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        /* --- BOARD STYLES --- */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(10, 84px);
+            grid-gap: 2px;
+            background-color: var(--primary);
+            padding: 6px;
+            border-radius: 4px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            user-select: none;
+        }
+
+        .cell {
+            width: 84px;
+            height: 84px;
+            background-color: #f5f6fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s ease;
+        }
+
+        .cell:hover {
+            background-color: #e6e6e6;
+        }
+
+        .cell-label {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            font-size: 9px;
+            color: #bdc3c7;
+            font-family: monospace;
+        }
+
+        /* --- UNIT STYLES --- */
+        .unit-wrapper {
+            position: relative;
+            width: 70px;
+            height: 58px;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .unit {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px solid rgba(255,255,255,0.8);
+            border-radius: 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            position: relative;
+        }
+
+        .unit.player1 { 
+            background: linear-gradient(135deg, #2980b9 0%, #3498db 100%) !important;
+            box-shadow: 0 4px 0 #1a5276;
+        }
+        
+        .unit.player2 { 
+            background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%) !important;
+            box-shadow: 0 4px 0 #922b21;
+        }
+
+        .unit svg {
+            width: 58px;
+            height: 44px;
+            color: white;
+            filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+        }
+
+        /* Unit Effects */
+        .highlight .unit {
+            border-color: #f1c40f;
+            box-shadow: 0 0 15px #f1c40f;
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        .attacker .unit {
+            border-color: #2ecc71;
+            box-shadow: 0 0 15px #2ecc71;
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        .possible-move {
+            background-color: rgba(46, 204, 113, 0.3) !important;
+            box-shadow: inset 0 0 0 2px rgba(46, 204, 113, 0.6);
+        }
+
+        .possible-attack {
+            background-color: rgba(231, 76, 60, 0.3) !important;
+            box-shadow: inset 0 0 0 2px rgba(231, 76, 60, 0.6);
+        }
+
+        /* Disorganized State */
+        .disorganized {
+            opacity: 0.7;
+        }
+        .disorganized .unit {
+            filter: grayscale(0.8) contrast(1.2);
+            border-style: dashed;
+        }
+        .disorganized::before {
+            content: '⚠️';
+            position: absolute;
+            top: -8px;
+            left: -8px;
+            font-size: 14px;
+            z-index: 5;
+            animation: pulse 2s infinite;
+        }
+
+        /* Unit Info Badge */
+        .unit-type {
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 8px;
+            color: white;
+            background-color: #34495e;
+            padding: 1px 4px;
+            border-radius: 4px;
+            white-space: nowrap;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            z-index: 2;
+        }
+
+        /* Hit Counter Badge */
+        .hit-counter {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background-color: #e74c3c;
+            color: white;
+            border: 2px solid white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 3;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        /* --- SIDEBAR & PANELS --- */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            width: 272px;
+            gap: 12px;
+        }
+
+        .controls {
+            background-color: #ffffff;
+            padding: 16px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .controls h3 {
+            margin: 0 0 15px 0;
+            color: var(--dark);
+            font-size: 1.1em;
+            text-align: center;
+            border-bottom: 2px solid var(--light);
+            padding-bottom: 10px;
+        }
+
+        .status-panel {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--accent);
+            min-height: 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .status-panel p { margin: 4px 0; font-size: 0.95em; }
+
+        /* Buttons */
+        button {
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            font-size: 0.9em;
+            letter-spacing: 0.5px;
+        }
+
+        #rollDice { background-color: var(--accent); color: white; }
+        #rollDice:hover { background-color: #2ecc71; transform: translateY(-2px); }
+
+        #endPhase { background-color: #3498db; color: white; }
+        #endPhase:hover { background-color: #5dade2; transform: translateY(-2px); }
+
+        #resetGame { background-color: var(--danger); color: white; margin-top: 10px; }
+        #resetGame:hover { background-color: #c0392b; transform: translateY(-2px); }
+
+        button:disabled {
+            background-color: #bdc3c7 !important;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+
+        /* Game Log */
+        #gameLog {
+            max-height: 200px;
+            overflow-y: auto;
+            padding-right: 5px;
+            font-size: 0.85em;
+            font-family: monospace;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid #eee;
+        }
+        
+        #gameLog::-webkit-scrollbar { width: 6px; }
+        #gameLog::-webkit-scrollbar-thumb { background: #bdc3c7; border-radius: 3px; }
+
+        .log-entry {
+            padding: 6px 8px;
+            margin-bottom: 4px;
+            background: #fff;
+            border-radius: 4px;
+            border-left: 3px solid #bdc3c7;
+        }
+        .log-player1 { border-left-color: var(--player1); background: #ebf5fb; }
+        .log-player2 { border-left-color: var(--player2); background: #fdedec; }
+
+        /* Rules Panel */
+        .rules-panel {
+            background-color: #ffffff;
+            padding: 16px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .rules-toggle {
+            cursor: pointer;
+            color: var(--accent);
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .rules-toggle:hover { color: #2ecc71; }
+
+        .rules-content { display: none; margin-top: 15px; }
+        .rules-content h3 { font-size: 0.9em; color: var(--dark); margin: 15px 0 5px; border-bottom: 1px solid #eee; }
+        .rules-content p { font-size: 0.85em; color: #636e72; margin: 4px 0; line-height: 1.4; }
+
+        /* Start Screen */
+        .start-screen {
+            background: white;
+            padding: 50px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .start-screen h1 { color: var(--dark); margin-bottom: 10px; font-size: 2.5em; letter-spacing: -1px; }
+        .start-screen p { color: #7f8c8d; margin-bottom: 40px; font-size: 1.1em; }
+        
+        .start-screen button {
+            padding: 20px 40px; 
+            font-size: 1.2em; 
+            margin: 15px auto; 
+            min-width: 250px;
+            background-color: var(--accent);
+            color: white;
+        }
+        .start-screen button:hover { background-color: #2ecc71; transform: translateY(-2px); }
+
+        /* Animations */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="start-screen" id="startScreen">
+        <h1>Dowódca</h1>
+        <p>Wybierz stronę konfliktu</p>
+        <button id="player1Button">🔵 Gracz Niebieski</button>
+        <button id="player2Button">🔴 Gracz Czerwony</button>
+    </div>
+    
+    <div class="game-container hidden" id="gameContainer">
+        <!-- Plansza po lewej -->
+        <div class="board" id="gameBoard"></div>
+        
+        <!-- Panel kontrolny po prawej -->
+        <div class="sidebar">
+            <div class="controls">
+                <h3 id="turnIndicator">Tura gracza 1 - Faza ruchu</h3>
+                <div class="status-panel">
+                    <p id="diceResult">Wyrzuć kostkę, aby rozpocząć turę</p>
+                    <p id="attackResult"></p>
+                </div>
+                <button id="rollDice">🎲 Rzuć kostką</button>
+                <button id="endPhase">➡️ Zakończ fazę</button>
+                <button id="resetGame">🔄 Nowa gra</button>
+                <div id="gameLog">
+                    <div class="log-entry">Rozpoczęto nową grę.</div>
+                </div>
+            </div>
+            
+            <div class="rules-panel">
+                <div class="rules-toggle" id="rulesToggle">Pokaż zasady gry ▼</div>
+                <div class="rules-content" id="rulesContent">
+                    <h3>Zasady ruchu jednostek</h3>
+                    <p><strong>Piechota:</strong> Ruch o 1 pole (1 punkt)</p>
+                    <p><strong>Pancerna:</strong> Ruch o 2 pola (1 punkt)</p>
+                    <p><strong>Zmechanizowana:</strong> Ruch o 2 pola (1 punkt)</p>
+                    <p><strong>Artyleria:</strong> Ruch o 1 pole (1 punkt), atakuje na odległość 2 pól</p>
+                    <p><strong>Łączność:</strong> Ruch o 1 pole (1 punkt)</p>
+                    
+                    <h3>Zasady ataku</h3>
+                    <p>Atak jest udany, gdy wyrzucisz 4 lub więcej oczek.</p>
+                    <p>Jednostka w dezorganizacji nie może atakować.</p>
+                    <p>Jeśli jednostka w dezorganizacji zostanie trafiona, zostaje zniszczona.</p>
+                    
+                    <h3>Szczególne zasady - Łączność</h3>
+                    <p><strong>Łączność w dezorganizacji:</strong> Gracz traci kolejkę na ruch i atak.</p>
+                    <p><strong>Zniszczenie łączności:</strong> Jednostki pancerne, zmechanizowane i artylerii wchodzą w dezorganizację do końca gry + utrata kolejki.</p>
+                    <p>Piechoty wcześniej zdezorganizowane pozostają w tym stanie do końca gry.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const board = document.getElementById('gameBoard');
+        const startScreen = document.getElementById('startScreen');
+        const gameContainer = document.getElementById('gameContainer');
+        const rollDiceButton = document.getElementById('rollDice');
+        const endPhaseButton = document.getElementById('endPhase');
+        const resetGameButton = document.getElementById('resetGame');
+        const rulesToggle = document.getElementById('rulesToggle');
+        const rulesContent = document.getElementById('rulesContent');
+        const gameLog = document.getElementById('gameLog');
+        
+        // Game Variables
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+        let selectedUnit = null;
+        let movePoints = 0;
+        let currentPlayer = 1;
+        let phase = 'move';
+        let diceRolled = false;
+        let movedUnits = [];
+        let attackedUnits = [];
+        let disorganizedUnits = new Map();
+        let playerSide = 1;
+        let computerSide = 2;
+        let communicationLost = { 1: false, 2: false };
+        let skipNextTurn = { 1: false, 2: false };
+
+        // Unit Definitions
+        const unitDefinitions = {
+            infantry: { 
+                moveRange: 1, 
+                moveCost: 1, 
+                attackRange: 1, 
+                hitsToDisorganize: 1, 
+                hitsToDestroy: 2,
+                displayName: "Piechota" 
+            },
+            armored: { 
+                moveRange: 2, 
+                moveCost: 1, 
+                attackRange: 1, 
+                hitsToDisorganize: 2, 
+                hitsToDestroy: 3,
+                displayName: "Pancerna" 
+            },
+            mechanized: { 
+                moveRange: 2, 
+                moveCost: 1, 
+                attackRange: 1, 
+                hitsToDisorganize: 1, 
+                hitsToDestroy: 2,
+                displayName: "Zmechanizowana" 
+            },
+            artillery: { 
+                moveRange: 1, 
+                moveCost: 1, 
+                attackRange: 2, 
+                hitsToDisorganize: 1, 
+                hitsToDestroy: 2,
+                displayName: "Artyleria" 
+            },
+            communication: { 
+                moveRange: 1, 
+                moveCost: 1, 
+                attackRange: 1, 
+                hitsToDisorganize: 1, 
+                hitsToDestroy: 2,
+                displayName: "Łączność" 
+            },
+        };
+
+        // Unit SVG representations
+        const unitSVGs = {
+            infantry: '<svg viewBox="0 0 40 30"><line x1="0" y1="0" x2="40" y2="30" stroke="currentColor" stroke-width="2" /><line x1="40" y1="0" x2="0" y2="30" stroke="currentColor" stroke-width="2" /></svg>',
+            armored: '<svg viewBox="0 0 40 30"><rect x="10" y="7.5" width="20" height="15" rx="5" ry="5" fill="none" stroke="currentColor" stroke-width="2" /></svg>',
+            artillery: '<svg viewBox="0 0 40 30"><circle cx="20" cy="15" r="7" fill="none" stroke="currentColor" stroke-width="2" /></svg>',
+            communication: '<svg viewBox="0 0 40 30"><polyline points="10,25 20,5 30,25" fill="none" stroke="currentColor" stroke-width="2" /><line x1="15" y1="15" x2="25" y2="15" stroke="currentColor" stroke-width="2" /></svg>',
+            mechanized: '<svg viewBox="0 0 40 30"><rect x="10" y="7.5" width="20" height="15" rx="5" ry="5" fill="none" stroke="currentColor" stroke-width="2" /><line x1="5" y1="5" x2="35" y2="25" stroke="currentColor" stroke-width="2" /><line x1="35" y1="5" x2="5" y2="25" stroke="currentColor" stroke-width="2" /></svg>'
+        };
+
+        // Unit starting positions
+        const player1Units = [
+            ['B2', 'infantry'], ['C2', 'infantry'], ['D2', 'infantry'], ['E2', 'infantry'],
+            ['F2', 'infantry'], ['G2', 'infantry'], ['H2', 'infantry'], ['I2', 'infantry'],
+            ['B1', 'armored'], ['C1', 'mechanized'], ['D1', 'mechanized'], ['E1', 'artillery'],
+            ['F1', 'communication'], ['G1', 'mechanized'], ['H1', 'mechanized'], ['I1', 'armored']
+        ];
+
+        const player2Units = [
+            ['B7', 'infantry'], ['C7', 'infantry'], ['D7', 'infantry'], ['E7', 'infantry'],
+            ['F7', 'infantry'], ['G7', 'infantry'], ['H7', 'infantry'], ['I7', 'infantry'],
+            ['B8', 'armored'], ['C8', 'mechanized'], ['D8', 'mechanized'], ['E8', 'artillery'],
+            ['F8', 'communication'], ['G8', 'mechanized'], ['H8', 'mechanized'], ['I8', 'armored']
+        ];
+
+        // Initialize the game board
+        function initializeBoard() {
+            board.innerHTML = '';
+            for (let i = 1; i <= 8; i++) {
+                for (let j = 0; j < letters.length; j++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.position = letters[j] + i;
+                    
+                    // Add coordinate label
+                    const label = document.createElement('div');
+                    label.classList.add('cell-label');
+                    label.textContent = letters[j] + i;
+                    cell.appendChild(label);
+                    
+                    cell.addEventListener('click', handleCellClick);
+                    board.appendChild(cell);
+                }
+            }
+        }
+
+        // Add a unit to the board
+        function addUnit(position, type, player) {
+            const cell = document.querySelector(`.cell[data-position='${position}']`);
+            if (cell) {
+                const unitWrapper = document.createElement('div');
+                unitWrapper.classList.add('unit-wrapper');
+                
+                const unit = document.createElement('div');
+                unit.classList.add('unit', `player${player}`);
+                unit.dataset.type = type;
+                unit.dataset.player = player;
+                unit.dataset.hits = 0;
+                unit.innerHTML = unitSVGs[type];
+                
+                // Add hit counter (initially hidden)
+                const hitCounter = document.createElement('div');
+                hitCounter.classList.add('hit-counter');
+                hitCounter.textContent = '0';
+                hitCounter.style.display = 'none';
+                
+                // Add unit type label
+                const typeLabel = document.createElement('div');
+                typeLabel.classList.add('unit-type');
+                typeLabel.textContent = unitDefinitions[type].displayName.substring(0, 3);
+                
+                unitWrapper.appendChild(unit);
+                unitWrapper.appendChild(hitCounter);
+                unitWrapper.appendChild(typeLabel);
+                cell.appendChild(unitWrapper);
+            }
+        }
+
+        // Place all units on the board
+        function placeUnits() {
+            player1Units.forEach(([position, type]) => addUnit(position, type, 1));
+            player2Units.forEach(([position, type]) => addUnit(position, type, 2));
+        }
+
+        // Handle cell click events
+        function handleCellClick(event) {
+            if (currentPlayer !== playerSide) return; // Prevent clicks during computer turn
+            
+            const cell = event.currentTarget;
+            const unitWrapper = cell.querySelector('.unit-wrapper');
+            
+            if (unitWrapper) {
+                const unit = unitWrapper.querySelector('.unit');
+                if (unit.dataset.player == currentPlayer) {
+                    if (phase === 'move') {
+                        selectUnitForMove(unit);
+                    } else if (phase === 'attack') {
+                        selectUnitForAttack(unit);
+                    }
+                } else if (selectedUnit && phase === 'attack') {
+                    // Attack enemy unit
+                    const attackerType = selectedUnit.dataset.type;
+                    const attackRange = unitDefinitions[attackerType].attackRange;
+                    const attackerPos = selectedUnit.parentElement.parentElement.dataset.position;
+                    const defenderPos = cell.dataset.position;
+                    const distance = calculateDistance(attackerPos, defenderPos);
+                    
+                    if (distance <= attackRange) {
+                        attack(selectedUnit, unit);
+                    } else {
+                        addLogEntry(`Cel poza zasięgiem ataku (${distance} pól).`);
+                    }
+                }
+            } else if (selectedUnit && phase === 'move') {
+                // Move unit to empty cell
+                moveUnit(cell);
+            }
+        }
+
+        // Select a unit for movement
+        function selectUnitForMove(unit) {
+            if (movedUnits.includes(unit)) {
+                addLogEntry(`Ta jednostka już się poruszyła w tej turze.`);
+                return;
+            }
+            
+            if (disorganizedUnits.has(unit) && disorganizedUnits.get(unit).status !== 'retreat') {
+                addLogEntry(`Jednostka w dezorganizacji może tylko się wycofać.`);
+                disorganizedUnits.get(unit).status = 'retreat';
+            }
+            
+            clearHighlights();
+            selectedUnit = unit;
+            unit.classList.add('highlight');
+            
+            // Show possible moves
+            showPossibleMoves(unit);
+        }
+
+        // Show possible moves for a unit
+        function showPossibleMoves(unit) {
+            const unitType = unit.dataset.type;
+            const moveRange = unitDefinitions[unitType].moveRange;
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            const isDisorganized = disorganizedUnits.has(unit);
+            
+            document.querySelectorAll('.cell').forEach(cell => {
+                const pos = cell.dataset.position;
+                const distance = calculateDistance(currentPos, pos);
+                
+                if (distance <= moveRange && distance > 0 && cell.children.length === 0) {
+                    if (isDisorganized) {
+                        // Disorganized units can only retreat
+                        const [currentX, currentY] = [currentPos.charCodeAt(0), parseInt(currentPos.slice(1))];
+                        const [targetX, targetY] = [pos.charCodeAt(0), parseInt(pos.slice(1))];
+                        
+                        if ((currentPlayer === 1 && targetY < currentY) || 
+                            (currentPlayer === 2 && targetY > currentY)) {
+                            cell.classList.add('possible-move');
+                        }
+                    } else {
+                        cell.classList.add('possible-move');
+                    }
+                }
+            });
+        }
+
+        // Select a unit for attack
+        function selectUnitForAttack(unit) {
+            if (attackedUnits.includes(unit)) {
+                addLogEntry(`Ta jednostka już atakowała w tej turze.`);
+                return;
+            }
+            
+            if (disorganizedUnits.has(unit)) {
+                addLogEntry(`Jednostka w dezorganizacji nie może atakować.`);
+                return;
+            }
+            
+            clearHighlights();
+            selectedUnit = unit;
+            unit.classList.add('attacker');
+            
+            // Show possible attack targets
+            showPossibleAttacks(unit);
+        }
+
+        // Show possible attack targets
+        function showPossibleAttacks(unit) {
+            const unitType = unit.dataset.type;
+            const attackRange = unitDefinitions[unitType].attackRange;
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            
+            document.querySelectorAll('.cell').forEach(cell => {
+                const enemyWrapper = cell.querySelector(`.unit-wrapper .unit.player${currentPlayer === 1 ? 2 : 1}`);
+                if (enemyWrapper) {
+                    const pos = cell.dataset.position;
+                    const distance = calculateDistance(currentPos, pos);
+                    
+                    if (distance <= attackRange) {
+                        cell.classList.add('possible-attack');
+                    }
+                }
+            });
+        }
+
+        // Clear all highlights from the board
+        function clearHighlights() {
+            if (selectedUnit) {
+                selectedUnit.classList.remove('highlight', 'attacker');
+                selectedUnit = null;
+            }
+            
+            document.querySelectorAll('.possible-move, .possible-attack').forEach(cell => {
+                cell.classList.remove('possible-move', 'possible-attack');
+            });
+        }
+
+        // Move a unit to a target cell
+        function moveUnit(targetCell) {
+            const targetPos = targetCell.dataset.position;
+            const unitType = selectedUnit.dataset.type;
+            const moveRange = unitDefinitions[unitType].moveRange;
+            const moveCost = unitDefinitions[unitType].moveCost;
+            const currentPos = selectedUnit.parentElement.parentElement.dataset.position;
+            const distance = calculateDistance(currentPos, targetPos);
+            const isDisorganized = disorganizedUnits.has(selectedUnit);
+            
+            if (distance <= moveRange && moveCost <= movePoints) {
+                if (isDisorganized) {
+                    // Check if this is a retreat
+                    const [currentX, currentY] = [currentPos.charCodeAt(0), parseInt(currentPos.slice(1))];
+                    const [targetX, targetY] = [targetPos.charCodeAt(0), parseInt(targetPos.slice(1))];
+                    
+                    if ((currentPlayer === 1 && targetY >= currentY) || 
+                        (currentPlayer === 2 && targetY <= currentY)) {
+                        addLogEntry(`Jednostka w dezorganizacji może tylko się wycofać.`);
+                        return;
+                    }
+                }
+                
+                // Move the unit (move the entire wrapper)
+                targetCell.appendChild(selectedUnit.parentElement);
+                movePoints -= moveCost;
+                movedUnits.push(selectedUnit);
+                
+                addLogEntry(`Gracz ${currentPlayer}: Poruszono jednostką ${unitDefinitions[unitType].displayName} z ${currentPos} na ${targetPos}.`);
+                document.getElementById('diceResult').textContent = `Pozostałe punkty ruchu: ${movePoints}`;
+                
+                clearHighlights();
+            }
+        }
+
+        // Calculate distance between two positions
+        function calculateDistance(pos1, pos2) {
+            const [x1, y1] = [pos1.charCodeAt(0), parseInt(pos1.slice(1))];
+            const [x2, y2] = [pos2.charCodeAt(0), parseInt(pos2.slice(1))];
+            return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2));
+        }
+
+        // Handle attack between units
+        function attack(attacker, defender) {
+            if (attackedUnits.includes(attacker)) {
+                addLogEntry(`Ta jednostka już atakowała w tej turze.`);
+                return;
+            }
+            
+            if (disorganizedUnits.has(attacker)) {
+                addLogEntry(`Jednostka w dezorganizacji nie może atakować.`);
+                return;
+            }
+            
+            const diceRoll = Math.floor(Math.random() * 6) + 1;
+            document.getElementById('attackResult').textContent = `Atak: wyrzucono ${diceRoll} oczek`;
+            
+            attackedUnits.push(attacker);
+            
+            if (diceRoll >= 4) {
+                // Successful attack
+                handleSuccessfulAttack(attacker, defender, diceRoll);
+            } else {
+                // Failed attack
+                addLogEntry(`Gracz ${currentPlayer}: Atak jednostką ${unitDefinitions[attacker.dataset.type].displayName} nieudany (${diceRoll}).`);
+            }
+            
+            clearHighlights();
+        }
+
+        // Handle a successful attack
+        function handleSuccessfulAttack(attacker, defender, diceRoll) {
+            const defenderType = defender.dataset.type;
+            let hits = parseInt(defender.dataset.hits) + 1;
+            defender.dataset.hits = hits;
+            
+            const defenderWrapper = defender.parentElement;
+            const hitCounter = defenderWrapper.querySelector('.hit-counter');
+            hitCounter.textContent = hits;
+            hitCounter.style.display = 'flex';
+            
+            const hitsToDisorganize = unitDefinitions[defenderType].hitsToDisorganize;
+            const hitsToDestroy = unitDefinitions[defenderType].hitsToDestroy;
+            const attackerPlayer = attacker.dataset.player;
+            const defenderPlayer = defender.dataset.player;
+            const attackerPos = attacker.parentElement.parentElement.dataset.position;
+            const defenderPos = defender.parentElement.parentElement.dataset.position;
+            
+            addLogEntry(`Gracz ${attackerPlayer}: Atak jednostką ${unitDefinitions[attacker.dataset.type].displayName} z ${attackerPos} na ${defenderPos} udany (${diceRoll}).`);
+            
+            if (disorganizedUnits.has(defender) || hits >= hitsToDestroy) {
+                // Destroy unit
+                defenderWrapper.parentElement.removeChild(defenderWrapper);
+                addLogEntry(`Jednostka ${unitDefinitions[defenderType].displayName} gracza ${defenderPlayer} zniszczona!`);
+                
+                // Check if it was a communication unit - causes "bezwład" (paralysis)
+                if (defenderType === 'communication') {
+                    handleCommunicationLoss(defenderPlayer);
+                }
+                
+                // Check for win condition
+                checkForWinCondition();
+            } else if (hits >= hitsToDisorganize) {
+                // Disorganize unit
+                disorganizeUnit(defender);
+                addLogEntry(`Jednostka ${unitDefinitions[defenderType].displayName} gracza ${defenderPlayer} w dezorganizacji!`);
+            }
+        }
+
+        // Handle the loss of a communication unit
+        function handleCommunicationLoss(player) {
+            communicationLost[player] = true;
+            skipNextTurn[player] = true;
+            
+            addLogEntry(`⚠️ Gracz ${player} stracił jednostkę łączności! Traci kolejkę ruchu i ataku.`);
+            addLogEntry(`Wszystkie jednostki pancerne, zmechanizowane i artylerii gracza ${player} są zdezorganizowane do końca gry.`);
+            
+            // Find all units and apply permanent disorganization rules
+            document.querySelectorAll(`.unit.player${player}`).forEach(unit => {
+                const type = unit.dataset.type;
+                
+                // Pancerne, zmechanizowane i artyleria - permanentna dezorganizacja
+                if (type === 'armored' || type === 'mechanized' || type === 'artillery') {
+                    disorganizeUnit(unit, true); // permanent disorganization
+                }
+                
+                // Piechoty które BYŁY już zdezorganizowane - pozostają tak do końca gry
+                if (type === 'infantry' && disorganizedUnits.has(unit)) {
+                    disorganizedUnits.get(unit).permanent = true;
+                    disorganizedUnits.get(unit).turns = Infinity;
+                    addLogEntry(`Piechota gracza ${player} pozostaje w dezorganizacji do końca gry.`);
+                }
+            });
+        }
+        
+        // Check if communication unit is disorganized - causes turn loss
+        function checkCommunicationDisorganized(player) {
+            const commUnit = document.querySelector(`.unit.player${player}[data-type="communication"]`);
+            if (commUnit && disorganizedUnits.has(commUnit)) {
+                return true;
+            }
+            return false;
+        }
+        
+        // Disorganize a unit
+        function disorganizeUnit(unit, permanent = false) {
+            const unitWrapper = unit.parentElement;
+            unitWrapper.classList.add('disorganized');
+            
+            // Keep track of disorganized units with status
+            disorganizedUnits.set(unit, {
+                turns: permanent ? Infinity : 1,
+                status: 'disorganized',
+                permanent: permanent
+            });
+        }
+        
+        // Recover units from disorganization (at end of turn)
+        function recoverUnits() {
+            disorganizedUnits.forEach((data, unit) => {
+                if (!data.permanent && data.turns <= 0) {
+                    unit.parentElement.classList.remove('disorganized');
+                    disorganizedUnits.delete(unit);
+                    addLogEntry(`Jednostka ${unitDefinitions[unit.dataset.type].displayName} gracza ${unit.dataset.player} odzyskała sprawność.`);
+                } else if (!data.permanent) {
+                    data.turns -= 1;
+                }
+            });
+        }
+        
+        // Check for win condition
+        function checkForWinCondition() {
+            const player1Units = document.querySelectorAll('.unit.player1');
+            const player2Units = document.querySelectorAll('.unit.player2');
+            
+            // Zniszczenie wszystkich jednostek = przegrana
+            if (player1Units.length === 0) {
+                endGame(2, "Wszystkie jednostki gracza 1 zniszczone!");
+            } else if (player2Units.length === 0) {
+                endGame(1, "Wszystkie jednostki gracza 2 zniszczone!");
+            }
+        }
+        
+        // End the game
+        function endGame(winner, reason) {
+            setTimeout(() => {
+                alert(`KONIEC GRY: Gracz ${winner} wygrywa! ${reason}`);
+                setTimeout(resetGame, 500);
+            }, 500);
+        }
+        
+        // Add entry to game log
+        function addLogEntry(message) {
+            const entry = document.createElement('div');
+            entry.classList.add('log-entry');
+            
+            // Add player-specific styling if applicable
+            if (message.includes('Gracz 1')) {
+                entry.classList.add('log-player1');
+            } else if (message.includes('Gracz 2')) {
+                entry.classList.add('log-player2');
+            } else if (message.includes('⚠️')) {
+                entry.classList.add('log-system');
+            }
+            
+            entry.textContent = message;
+            gameLog.appendChild(entry);
+            gameLog.scrollTop = gameLog.scrollHeight; // Auto-scroll to bottom
+        }
+        
+        // Reset the game
+        function resetGame() {
+            board.innerHTML = '';
+            selectedUnit = null;
+            movePoints = 0;
+            currentPlayer = 1;
+            phase = 'move';
+            diceRolled = false;
+            movedUnits = [];
+            attackedUnits = [];
+            disorganizedUnits = new Map();
+            communicationLost = { 1: false, 2: false };
+            skipNextTurn = { 1: false, 2: false };
+            
+            document.getElementById('diceResult').textContent = 'Wyrzuć kostkę, aby rozpocząć turę';
+            document.getElementById('attackResult').textContent = '';
+            document.getElementById('turnIndicator').textContent = 'Tura gracza 1 - Faza ruchu';
+            
+            gameLog.innerHTML = '<div class="log-entry">Rozpoczęto nową grę.</div>';
+            
+            initializeBoard();
+            placeUnits();
+            
+            gameContainer.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        }
+        
+        // End current phase and move to next phase or player
+        function endPhase() {
+            if (phase === 'move') {
+                // Move to attack phase
+                phase = 'attack';
+                document.getElementById('turnIndicator').textContent = `Tura gracza ${currentPlayer} - Faza ataku`;
+                addLogEntry(`Gracz ${currentPlayer}: Rozpoczyna fazę ataku.`);
+                clearHighlights();
+            } else {
+                // End turn and move to next player
+                phase = 'move';
+                let nextPlayer = currentPlayer === 1 ? 2 : 1;
+                
+                // Check if next player should skip turn (communication destroyed)
+                if (skipNextTurn[nextPlayer]) {
+                    addLogEntry(`Gracz ${nextPlayer} traci kolejkę z powodu utraty jednostki łączności.`);
+                    skipNextTurn[nextPlayer] = false; // Reset flag after skipping once
+                    nextPlayer = nextPlayer === 1 ? 2 : 1; // Skip back to current player
+                }
+                
+                // Check if next player's communication is disorganized - they lose their turn
+                if (checkCommunicationDisorganized(nextPlayer)) {
+                    addLogEntry(`⚠️ Gracz ${nextPlayer} traci kolejkę - jednostka łączności w dezorganizacji!`);
+                    nextPlayer = nextPlayer === 1 ? 2 : 1; // Skip to other player
+                }
+                
+                currentPlayer = nextPlayer;
+                document.getElementById('turnIndicator').textContent = `Tura gracza ${currentPlayer} - Faza ruchu`;
+                addLogEntry(`Tura gracza ${currentPlayer}: Faza ruchu.`);
+                
+                diceRolled = false;
+                movedUnits = [];
+                attackedUnits = [];
+                recoverUnits();
+                clearHighlights();
+                
+                document.getElementById('diceResult').textContent = 'Wyrzuć kostkę, aby rozpocząć turę';
+                document.getElementById('attackResult').textContent = '';
+                
+                if (currentPlayer === computerSide) {
+                    setTimeout(() => {
+                        rollDice();
+                        setTimeout(computerMove, 1000);
+                    }, 1000);
+                }
+            }
+        }
+        
+        // Roll dice to determine movement points
+        function rollDice() {
+            if (diceRolled || (currentPlayer === computerSide && playerSide !== computerSide)) return;
+            
+            const diceResult = Math.floor(Math.random() * 6) + 1;
+            movePoints = diceResult;
+            diceRolled = true;
+            
+            document.getElementById('diceResult').textContent = `Wynik rzutu: ${diceResult} (punkty ruchu: ${movePoints})`;
+            addLogEntry(`Gracz ${currentPlayer}: Wyrzucił ${diceResult} oczek na kostce.`);
+        }
+        
+        // Computer AI movement
+        function computerMove() {
+            // Simple AI for computer moves
+            const computerUnits = Array.from(document.querySelectorAll(`.unit.player${computerSide}`));
+            const playerUnits = Array.from(document.querySelectorAll(`.unit.player${playerSide}`));
+            
+            // Sort units by type priority (attack important units first)
+            computerUnits.sort((a, b) => {
+                const typePriority = {
+                    'communication': 1,
+                    'artillery': 2, 
+                    'armored': 3,
+                    'mechanized': 4,
+                    'infantry': 5
+                };
+                return typePriority[a.dataset.type] - typePriority[b.dataset.type];
+            });
+            
+            // Move units
+            let remainingMoves = movePoints;
+            for (const unit of computerUnits) {
+                if (remainingMoves <= 0 || movedUnits.includes(unit)) continue;
+                
+                if (disorganizedUnits.has(unit)) {
+                    // Disorganized units can only retreat
+                    handleDisorganizedUnitMove(unit);
+                    continue;
+                }
+                
+                const unitType = unit.dataset.type;
+                const moveRange = unitDefinitions[unitType].moveRange;
+                const moveCost = unitDefinitions[unitType].moveCost;
+                
+                if (remainingMoves >= moveCost) {
+                    // Find best move for this unit
+                    const bestCell = findBestMove(unit, playerUnits);
+                    if (bestCell) {
+                        // Validate move is within range
+                        const fromPos = unit.parentElement.parentElement.dataset.position;
+                        const toPos = bestCell.dataset.position;
+                        const actualDistance = calculateDistance(fromPos, toPos);
+                        
+                        if (actualDistance <= moveRange) {
+                            // Move the unit
+                            bestCell.appendChild(unit.parentElement);
+                            remainingMoves -= moveCost;
+                            movedUnits.push(unit);
+                            
+                            addLogEntry(`Gracz ${computerSide}: Poruszono jednostką ${unitDefinitions[unitType].displayName} z ${fromPos} na ${toPos}.`);
+                        }
+                    }
+                }
+            }
+            
+            // Update UI
+            document.getElementById('diceResult').textContent = `Pozostałe punkty ruchu: ${remainingMoves}`;
+            movePoints = remainingMoves;
+            
+            // End move phase and start attack phase
+            setTimeout(() => {
+                endPhase(); // Move to attack phase
+                setTimeout(computerAttack, 1000);
+            }, 1500);
+        }
+        
+        // Handle disorganized unit move (retreat)
+        function handleDisorganizedUnitMove(unit) {
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            const [currentX, currentY] = [currentPos.charCodeAt(0), parseInt(currentPos.slice(1))];
+            
+            // Find retreat direction (away from enemy)
+            const retreatY = computerSide === 1 ? currentY - 1 : currentY + 1;
+            
+            // Check if retreat is possible
+            if ((computerSide === 1 && retreatY < 1) || (computerSide === 2 && retreatY > 8)) {
+                // Can't retreat off board
+                return;
+            }
+            
+            // Find empty cells for retreat
+            const possibleRetreats = [];
+            for (let dx = -1; dx <= 1; dx++) {
+                const newX = String.fromCharCode(currentX + dx);
+                if (newX >= 'A' && newX <= 'J') {
+                    const newPos = newX + retreatY;
+                    const cell = document.querySelector(`.cell[data-position='${newPos}']`);
+                    if (cell && !cell.querySelector('.unit-wrapper')) {
+                        possibleRetreats.push(cell);
+                    }
+                }
+            }
+            
+            if (possibleRetreats.length > 0) {
+                // Choose a random retreat cell
+                const retreatCell = possibleRetreats[Math.floor(Math.random() * possibleRetreats.length)];
+                const fromPos = currentPos;
+                retreatCell.appendChild(unit.parentElement);
+                movedUnits.push(unit);
+                
+                addLogEntry(`Gracz ${computerSide}: Jednostka ${unitDefinitions[unit.dataset.type].displayName} w dezorganizacji wycofała się z ${fromPos} na ${retreatCell.dataset.position}.`);
+            }
+        }
+        
+        // Computer AI attack phase
+        function computerAttack() {
+            const computerUnits = Array.from(document.querySelectorAll(`.unit.player${computerSide}`));
+            const playerUnits = Array.from(document.querySelectorAll(`.unit.player${playerSide}`));
+            
+            // Sort units by attack priority
+            computerUnits.sort((a, b) => {
+                // Artillery first (can attack from distance)
+                if (a.dataset.type === 'artillery' && b.dataset.type !== 'artillery') return -1;
+                if (a.dataset.type !== 'artillery' && b.dataset.type === 'artillery') return 1;
+                return 0;
+            });
+            
+            // Sort targets by priority
+            const targetPriority = {
+                'communication': 1,
+                'artillery': 2,
+                'armored': 3,
+                'mechanized': 4,
+                'infantry': 5
+            };
+            
+            playerUnits.sort((a, b) => {
+                // Prioritize disorganized units
+                if (disorganizedUnits.has(a) && !disorganizedUnits.has(b)) return -1;
+                if (!disorganizedUnits.has(a) && disorganizedUnits.has(b)) return 1;
+                
+                // Then prioritize by unit type
+                return targetPriority[a.dataset.type] - targetPriority[b.dataset.type];
+            });
+            
+            // Try to attack with each unit
+            for (const unit of computerUnits) {
+                if (attackedUnits.includes(unit) || disorganizedUnits.has(unit)) continue;
+                
+                const unitType = unit.dataset.type;
+                const attackRange = unitDefinitions[unitType].attackRange;
+                const unitPos = unit.parentElement.parentElement.dataset.position;
+                
+                // Find targets in range
+                for (const target of playerUnits) {
+                    const targetPos = target.parentElement.parentElement.dataset.position;
+                    const distance = calculateDistance(unitPos, targetPos);
+                    
+                    if (distance <= attackRange) {
+                        // Attack this target
+                        selectedUnit = unit;
+                        attack(unit, target);
+                        break; // Move to next attacker
+                    }
+                }
+            }
+            
+            // End turn
+            setTimeout(endPhase, 1500);
+        }
+        
+        // Find best move for a unit
+        function findBestMove(unit, enemyUnits) {
+            const unitType = unit.dataset.type;
+            const moveRange = unitDefinitions[unitType].moveRange;
+            const attackRange = unitDefinitions[unitType].attackRange;
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            
+            // Different strategies based on unit type
+            if (unitType === 'communication') {
+                // Communication units should stay back
+                return findSafePosition(unit);
+            } else if (unitType === 'artillery') {
+                // Artillery should move to get in range but stay back
+                return findArtilleryPosition(unit, enemyUnits);
+            } else {
+                // Other units try to approach enemy
+                return findOffensivePosition(unit, enemyUnits);
+            }
+        }
+        
+        // Find a safe position for a communication unit
+        function findSafePosition(unit) {
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            const [currentX, currentY] = [currentPos.charCodeAt(0), parseInt(currentPos.slice(1))];
+            
+            // For blue player, safer positions are at the bottom row
+            // For red player, safer positions are at the top row
+            const safeY = computerSide === 1 ? 1 : 8;
+            
+            // Check if already in safe position
+            if (currentY === safeY) return null;
+            
+            // Try to move toward safe row
+            const moveDirection = currentY < safeY ? 1 : -1;
+            const newY = currentY + moveDirection;
+            
+            // Check cells in the new row
+            for (let dx = -1; dx <= 1; dx++) {
+                const newX = String.fromCharCode(currentX + dx);
+                if (newX >= 'A' && newX <= 'J') {
+                    const newPos = newX + newY;
+                    const cell = document.querySelector(`.cell[data-position='${newPos}']`);
+                    if (cell && !cell.querySelector('.unit-wrapper')) {
+                        return cell;
+                    }
+                }
+            }
+            
+            return null;
+        }
+        
+        // Find a position for artillery to attack from a distance
+        function findArtilleryPosition(unit, enemyUnits) {
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            const attackRange = unitDefinitions['artillery'].attackRange;
+            const moveRange = unitDefinitions['artillery'].moveRange;
+            const [currentX, currentY] = [currentPos.charCodeAt(0), parseInt(currentPos.slice(1))];
+            
+            // Find closest enemy unit
+            let closestEnemy = null;
+            let minEnemyDistance = Infinity;
+            
+            for (const enemy of enemyUnits) {
+                const enemyPos = enemy.parentElement.parentElement.dataset.position;
+                const distance = calculateDistance(currentPos, enemyPos);
+                
+                if (distance < minEnemyDistance) {
+                    minEnemyDistance = distance;
+                    closestEnemy = enemy;
+                }
+            }
+            
+            if (!closestEnemy) return null;
+            
+            // If already in range, don't move
+            if (minEnemyDistance <= attackRange) return null;
+            
+            const enemyPos = closestEnemy.parentElement.parentElement.dataset.position;
+            const [enemyX, enemyY] = [enemyPos.charCodeAt(0), parseInt(enemyPos.slice(1))];
+            
+            // Find best cell within moveRange (1 for artillery)
+            let bestCell = null;
+            let bestDistance = minEnemyDistance;
+            
+            // Check all cells within moveRange
+            for (let dx = -moveRange; dx <= moveRange; dx++) {
+                for (let dy = -moveRange; dy <= moveRange; dy++) {
+                    // Skip if outside moveRange (Chebyshev distance)
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) > moveRange) continue;
+                    if (dx === 0 && dy === 0) continue;
+                    
+                    const newX = String.fromCharCode(currentX + dx);
+                    const newY = currentY + dy;
+                    
+                    if (newX >= 'A' && newX <= 'J' && newY >= 1 && newY <= 8) {
+                        const newPos = newX + newY;
+                        const cell = document.querySelector(`.cell[data-position='${newPos}']`);
+                        
+                        if (cell && !cell.querySelector('.unit-wrapper')) {
+                            const newDistance = calculateDistance(newPos, enemyPos);
+                            
+                            // Ideal position is exactly at attack range
+                            if (newDistance === attackRange) {
+                                return cell;
+                            } else if (newDistance < bestDistance) {
+                                // Any closer position is better than current
+                                bestDistance = newDistance;
+                                bestCell = cell;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            return bestCell;
+        }
+        
+        // Find position to approach enemy for offensive units
+        function findOffensivePosition(unit, enemyUnits) {
+            const currentPos = unit.parentElement.parentElement.dataset.position;
+            const unitType = unit.dataset.type;
+            const moveRange = unitDefinitions[unitType].moveRange;
+            const attackRange = unitDefinitions[unitType].attackRange;
+            
+            // Find highest priority target
+            const targetPriority = {
+                'communication': 1,
+                'artillery': 2,
+                'armored': 3,
+                'mechanized': 4,
+                'infantry': 5
+            };
+            
+            let bestTarget = null;
+            let bestPriority = Infinity;
+            
+            for (const enemy of enemyUnits) {
+                const priority = targetPriority[enemy.dataset.type];
+                if (priority < bestPriority) {
+                    bestPriority = priority;
+                    bestTarget = enemy;
+                }
+            }
+            
+            if (!bestTarget) return null;
+            
+            const targetPos = bestTarget.parentElement.parentElement.dataset.position;
+            const distance = calculateDistance(currentPos, targetPos);
+            
+            // If already in attack range, don't move
+            if (distance <= attackRange) return null;
+            
+            // Try to get closer to target
+            const [targetX, targetY] = [targetPos.charCodeAt(0), parseInt(targetPos.slice(1))];
+            const [currentX, currentY] = [currentPos.charCodeAt(0), parseInt(currentPos.slice(1))];
+            
+            let bestCell = null;
+            let bestDistance = distance;
+            
+            // Check all cells within move range
+            for (let dx = -moveRange; dx <= moveRange; dx++) {
+                for (let dy = -moveRange; dy <= moveRange; dy++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) <= moveRange) {
+                        const newX = String.fromCharCode(currentX + dx);
+                        const newY = currentY + dy;
+                        
+                        if (newX >= 'A' && newX <= 'J' && newY >= 1 && newY <= 8) {
+                            const newPos = newX + newY;
+                            const cell = document.querySelector(`.cell[data-position='${newPos}']`);
+                            
+                            if (cell && !cell.querySelector('.unit-wrapper')) {
+                                const newDistance = calculateDistance(newPos, targetPos);
+                                
+                                if (newDistance < bestDistance) {
+                                    bestDistance = newDistance;
+                                    bestCell = cell;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            return bestCell;
+        }
+        
+        // Event listeners
+        document.getElementById('player1Button').addEventListener('click', () => {
+            playerSide = 1;
+            computerSide = 2;
+            startScreen.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            initializeBoard();
+            placeUnits();
+        });
+        
+        document.getElementById('player2Button').addEventListener('click', () => {
+            playerSide = 2;
+            computerSide = 1;
+            startScreen.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            initializeBoard();
+            placeUnits();
+            
+            // Start computer's turn
+            setTimeout(() => {
+                rollDice();
+                setTimeout(computerMove, 1000);
+            }, 1000);
+        });
+        
+        document.getElementById('rollDice').addEventListener('click', rollDice);
+        document.getElementById('endPhase').addEventListener('click', endPhase);
+        document.getElementById('resetGame').addEventListener('click', resetGame);
+        
+        // Toggle rules display
+        rulesToggle.addEventListener('click', () => {
+            if (rulesContent.style.display === 'block') {
+                rulesContent.style.display = 'none';
+                rulesToggle.textContent = 'Pokaż zasady gry ▼';
+            } else {
+                rulesContent.style.display = 'block';
+                rulesToggle.textContent = 'Ukryj zasady gry ▲';
+            }
+        });
+    </script>
+</body>
+</html>
